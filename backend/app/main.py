@@ -2,9 +2,10 @@
 from pathlib import Path
 from collections import defaultdict
 
-from fastapi import FastAPI, Request, Depends
+from fastapi import FastAPI, Request, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.background import BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,7 @@ from app.routers.websocket_router import router as websocket_router
 from app.routers.rendering_router import router as rendering_router
 from app.routers.dashboard_router import router as dashboard_router
 from app.routers.payment_router import router as payment_router
+from app.routers.review_router import router as review_router
 
 from app.utils.audit_log import LogEntry
 from app.services.audit_log_service import audit_service
@@ -63,6 +65,7 @@ app.include_router(websocket_router)
 app.include_router(rendering_router)
 app.include_router(dashboard_router)
 app.include_router(payment_router)
+app.include_router(review_router)
 
 
 # Konfigurasi CORS
@@ -75,9 +78,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"]
 )
+
+
+def _apply_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 
 # Audit Log Middleware
@@ -87,25 +97,34 @@ async def audit_log_middleware(request: Request, call_next):
     if request.url.path.startswith("/assets/"):
         response = await call_next(request)
         response.headers["Cache-Control"] = "public, max-age=3600"
-        return response
+        return _apply_security_headers(response)
 
     ip_address = request.client.host if request.client else "unknown"
 
     try:
         response = await call_next(request)
-        status_code = response.status_code
 
     except Exception:
-        audit_service.record_request(
-            LogEntry(ip_address, request.url.path, 500)
-        )
+        try:
+            audit_service.record_request(
+                LogEntry(ip_address, request.url.path, 500)
+            )
+        except Exception:
+            pass
         raise
 
-    audit_service.record_request(
-        LogEntry(ip_address, request.url.path, status_code)
+    # Kirim respons lebih dahulu; audit tetap disimpan secara permanen
+    # setelah body respons dikirim agar penulisan database tidak menambah TTFB.
+    background_tasks = BackgroundTasks()
+    if response.background is not None:
+        background_tasks.add_task(response.background)
+    background_tasks.add_task(
+        audit_service.record_request,
+        LogEntry(ip_address, request.url.path, response.status_code)
     )
+    response.background = background_tasks
 
-    return response
+    return _apply_security_headers(response)
 
 
 # Root Endpoint
@@ -128,6 +147,7 @@ def health_check():
 # Audit Log Endpoint
 @app.get("/audit-logs")
 def get_audit_logs(
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
     current_admin=Depends(require_admin)
 ):
@@ -147,17 +167,16 @@ def get_audit_logs(
         func.count(func.distinct(AuditLog.ip_address))
     ).scalar()
 
-    history = db.query(AuditLog).order_by(
-        AuditLog.id.desc()
-    ).all()
+    recent_entries = (
+        db.query(AuditLog)
+        .order_by(AuditLog.id.desc())
+        .limit(limit)
+        .all()
+    )
 
-    endpoint_rows = db.query(
-        AuditLog.status_code,
-        AuditLog.endpoint
-    ).order_by(AuditLog.id.desc()).all()
     endpoints_by_status = defaultdict(list)
-    for status_code, endpoint in endpoint_rows:
-        endpoints_by_status[status_code].append(endpoint)
+    for entry in recent_entries:
+        endpoints_by_status[entry.status_code].append(entry.endpoint)
 
     return {
         "total_requests": total_requests,
@@ -170,6 +189,6 @@ def get_audit_logs(
                 "endpoint": entry.endpoint,
                 "status_code": entry.status_code
             }
-            for entry in history
+            for entry in recent_entries
         ]
     }

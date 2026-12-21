@@ -14,6 +14,7 @@ from app.models import (
     Ticket,
     AuditLog,
     Payment,
+    MovieReview,
 )
 
 config = context.config

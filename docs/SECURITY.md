@@ -43,7 +43,7 @@ Dokumen ini merangkum risiko keamanan utama pada aplikasi akademik dan mitigasi 
 - Unique constraint gabungan `showtime_id` dan `seat_number` mencegah duplikasi di database.
 - Pengujian konkurensi dua request pada MySQL memastikan satu request berhasil dan request lain ditolak.
 
-## 5. Penyalahgunaan simulasi pembayaran
+## 5. Penyalahgunaan pembayaran
 
 **Risiko:** pengguna mencoba membayar booking milik orang lain atau mengirim pembayaran berulang untuk booking yang sudah selesai.
 
@@ -52,7 +52,7 @@ Dokumen ini merangkum risiko keamanan utama pada aplikasi akademik dan mitigasi 
 - Pembayaran hanya dapat dilakukan untuk booking berstatus `pending`.
 - Transaksi pembayaran memiliki referensi unik.
 - Pembayaran sukses mengaktifkan tiket; pembayaran gagal membatalkan booking dan melepas reservasi.
-- Payment gateway eksternal belum terintegrasi; simulasi ini hanya untuk demonstrasi akademik.
+- Payment gateway eksternal belum terintegrasi; ini hanya untuk demonstrasi akademik.
 
 ## 6. Batasan keamanan
 

@@ -1,6 +1,9 @@
 
 from datetime import timedelta
 
+from sqlalchemy.exc import IntegrityError
+
+from app.core.config import settings
 from app.repositories.user_repository import UserRepository
 from app.core.security import (
     hash_password,
@@ -30,7 +33,11 @@ class UserService:
             "role": "user"
         }
 
-        return self.user_repository.create(new_user)
+        try:
+            return self.user_repository.create(new_user)
+        except IntegrityError as error:
+            self.user_repository.db.rollback()
+            raise ValueError("Email sudah terdaftar") from error
 
     def login(self, email: str, password: str):
         email = email.lower().strip()
@@ -45,7 +52,7 @@ class UserService:
 
         access_token = create_access_token(
             data={"sub": str(user.id)},
-            expires_delta=timedelta(minutes=30)
+            expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
         )
 
         return {

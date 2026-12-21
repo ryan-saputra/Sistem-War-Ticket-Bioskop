@@ -17,13 +17,13 @@ Sistem War Ticket Bioskop merupakan aplikasi berbasis web yang dirancang untuk m
 - Version Control: Git dan GitHub
 
 ## Fitur dan Implementasi
-- REST API untuk pengguna, film, jadwal tayang, pemesanan, simulasi pembayaran, riwayat pembayaran, dan e-ticket.
+- REST API untuk pengguna, film, jadwal tayang, pemesanan, pembayaran, riwayat pembayaran, dan e-ticket.
 - Audit log dengan penyimpanan database.
 - Retry/fallback dengan exponential backoff dan structured JSON log pada `logs/retry_fallback.jsonl`.
-- Pemeriksaan konfigurasi `SECRET_TOKEN` melalui python-dotenv tanpa menampilkan nilai rahasia. Jalankan `python -m app.utils.env_check` dari folder `backend` setelah mengatur `PYTHONPATH=.`.
-- Server WebSocket Node.js (`ws`) untuk komunikasi real-time, online count, timestamp, dan heartbeat setiap lima detik.
+- Pemeriksaan konfigurasi `SECRET_TOKEN` (Materi 3) melalui python-dotenv tanpa menampilkan nilai rahasia. Jalankan `python -m app.utils.env_check` dari folder utama setelah mengatur `$env:PYTHONPATH = "backend"`. Sementara itu, `SECRET_KEY` digunakan untuk menandatangani token JWT pada autentikasi API.
+- Server WebSocket Node.js (`ws`) untuk komunikasi real-time frontend (`/app`), online count, timestamp, dan heartbeat setiap lima detik. Endpoint WebSocket FastAPI (`/ws` dan `/ws/status`) juga tersedia pada backend untuk pengujian.
 - AI evaluator dengan mock evaluator dan layanan retry.
-- Antarmuka frontend untuk login, registrasi, katalog film, jadwal, pemilihan kursi, pemesanan, pembayaran simulasi, e-ticket, dashboard, laporan, audit log, dan manajemen film/jadwal admin.
+- Antarmuka frontend untuk login, registrasi, katalog film, jadwal, pemilihan kursi, pemesanan, pembayaran, e-ticket, dashboard, laporan, audit log, dan manajemen film/jadwal admin.
 - Halaman Client-Side Rendering (CSR) dan Server-Side Rendering (SSR).
 - Struktur backend modular dengan pemisahan router, service, repository, schema, model, dan interface.
 

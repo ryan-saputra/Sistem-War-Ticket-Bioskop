@@ -2,8 +2,12 @@ const http = require("node:http");
 const { WebSocketServer, WebSocket } = require("ws");
 
 const PORT = Number(process.env.WS_PORT || 8765);
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+  throw new Error(`Invalid WS_PORT: ${process.env.WS_PORT}`);
+}
 const HOST = process.env.WS_HOST || "127.0.0.1";
 const HEARTBEAT_MS = 5000;
+const ALLOWED_CLIENT_EVENTS = new Set(["client_ping", "client_message"]);
 const clients = new Set();
 
 const server = http.createServer((request, response) => {
@@ -20,7 +24,7 @@ const server = http.createServer((request, response) => {
   response.end(JSON.stringify({ detail: "Not Found" }));
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 4096 });
 
 function broadcast(event) {
   const payload = JSON.stringify({
@@ -41,8 +45,8 @@ wss.on("connection", (socket) => {
     let event = "client_message";
     try {
       const parsed = JSON.parse(message.toString());
-      if (parsed && typeof parsed.event === "string") {
-        event = parsed.event.slice(0, 80);
+      if (parsed && ALLOWED_CLIENT_EVENTS.has(parsed.event)) {
+        event = parsed.event;
       }
     } catch {
       event = "client_message";
@@ -50,12 +54,14 @@ wss.on("connection", (socket) => {
     broadcast(event);
   });
 
-  socket.on("close", () => {
-    clients.delete(socket);
-    broadcast("client_disconnected");
-  });
+  const handleDisconnect = () => {
+    if (clients.delete(socket)) {
+      broadcast("client_disconnected");
+    }
+  };
 
-  socket.on("error", () => clients.delete(socket));
+  socket.on("close", handleDisconnect);
+  socket.on("error", handleDisconnect);
 });
 
 const heartbeat = setInterval(() => broadcast("heartbeat"), HEARTBEAT_MS);

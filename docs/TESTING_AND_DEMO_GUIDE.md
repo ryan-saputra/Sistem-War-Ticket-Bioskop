@@ -95,11 +95,11 @@ Gunakan frontend untuk alur pemesanan dan pembayaran, serta Swagger UI untuk pem
    }
    ```
    Ganti ID dengan data valid dari database lokal. Gunakan nomor kursi uji yang belum dipakai pada jadwal tersebut.
-7. **Pembayaran simulasi berhasil** — pada halaman `Pemesanan Saya` di frontend, pilih tombol **Simulasikan berhasil (QRIS)** pada booking berstatus `pending`. Booking berubah menjadi `confirmed` dan tiket diterbitkan.
+7. **Pembayaran berhasil** — pada halaman `Pemesanan Saya` di frontend, pilih tombol **Bayar berhasil (QRIS)** pada booking berstatus `pending`. Booking berubah menjadi `confirmed` dan tiket diterbitkan.
 8. **Tiket** — buka menu `Tiket Saya` untuk melihat e-ticket aktif. Kode tiket juga tersedia melalui `GET /tickets/booking/{booking_id}`.
-9. **Pembayaran gagal** — buat booking uji lain. Pada halaman `Pemesanan Saya`, pilih **Simulasikan gagal (QRIS)** lalu setujui konfirmasi. Booking berubah menjadi `cancelled`, catatan pembayaran menjadi `failed`, dan kursi kembali tersedia. Tidak perlu Swagger untuk skenario ini.
+9. **Pembayaran gagal** — buat booking uji lain. Pada halaman `Pemesanan Saya`, pilih **Bayar gagal (QRIS)** lalu setujui konfirmasi. Booking berubah menjadi `cancelled`, catatan pembayaran menjadi `failed`, dan kursi kembali tersedia. Tidak perlu Swagger untuk skenario ini.
 10. **Kedaluwarsa booking** — booking berstatus `pending` memiliki batas waktu default 10 menit. Setelah melewati batas, endpoint booking, kursi, atau pembayaran berikutnya akan mengubah status menjadi `expired` dan melepaskan kursi.
-11. **Riwayat pembayaran** — jalankan `GET /payments/booking/{booking_id}` untuk melihat transaksi simulasi.
+11. **Riwayat pembayaran** — jalankan `GET /payments/booking/{booking_id}` untuk melihat transaksi.
 12. **Validasi kursi** — ulangi pemesanan dengan kursi yang sama pada jadwal yang sama. Sistem seharusnya menolak kursi yang sudah dipesan. Lakukan hanya pada database pengujian.
 13. **Pemesanan bersamaan** — kirim dua request booking secara bersamaan untuk jadwal dan kursi yang sama menggunakan dua sesi/klien berbeda. Pada MySQL, satu request harus berhasil dan request lainnya ditolak. Hasil uji langsung pada database lokal telah menunjukkan perilaku tersebut; data sementara dibersihkan setelah uji.
 14. **AI evaluator** — jalankan `POST /ai-evaluation/evaluate` dengan field `answer` dan `reference`. Jelaskan bahwa implementasi saat ini menggunakan mock evaluator, bukan layanan AI eksternal.
@@ -128,7 +128,7 @@ Angka desktop tersebut menggunakan konfigurasi yang berbeda dan tidak dibandingk
 ## 6. Batasan yang Perlu Dijelaskan Saat Demonstrasi
 
 - Evaluasi jawaban memakai MockAIEvaluator.
-- Payment gateway eksternal belum diintegrasikan. Alur pembayaran simulasi QRIS/transfer/e-wallet sudah tersedia; pembayaran sukses menerbitkan tiket dan pembayaran gagal membatalkan booking serta melepas kursi.
+- Payment gateway eksternal belum diintegrasikan. Alur pembayaran QRIS/transfer/e-wallet sudah tersedia; pembayaran sukses menerbitkan tiket dan pembayaran gagal membatalkan booking serta melepas kursi.
 - Dashboard admin ringkasan sudah tersedia, tetapi CRUD studio dan kursi belum tersedia.
 - Halaman CSR dan SSR difokuskan pada penyajian data film.
 - Proyek merupakan implementasi akademik dan belum dinyatakan siap sebagai layanan produksi berskala besar.
@@ -142,8 +142,8 @@ Simpan gambar asli dan jangan menampilkan password, SECRET_KEY, token akses, ata
 - [ ] Katalog film dan jadwal tayang pada aplikasi.
 - [ ] Peta kursi yang memperlihatkan kursi tersedia, dipilih, dan sudah dipesan.
 - [ ] Booking berstatus pending sebelum pembayaran.
-- [ ] Pembayaran simulasi berhasil dan booking berubah menjadi confirmed.
-- [ ] Pembayaran simulasi gagal dan kursi kembali tersedia.
+- [ ] Pembayaran berhasil dan booking berubah menjadi confirmed.
+- [ ] Pembayaran gagal dan kursi kembali tersedia.
 - [ ] Riwayat pembayaran, riwayat pemesanan, dan e-ticket.
 - [ ] Dashboard admin dan ringkasan laporan.
 - [ ] Formulir tambah/edit/hapus film atau jadwal pada halaman admin.

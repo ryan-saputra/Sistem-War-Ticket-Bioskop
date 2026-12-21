@@ -55,6 +55,16 @@ class BookingService:
         if not showtime:
             raise ShowtimeNotFoundError("Jadwal tayang tidak ditemukan")
 
+        if showtime.movie and showtime.movie.status != "active":
+            raise InvalidBookingError(
+                "Film pada jadwal ini sedang tidak aktif"
+            )
+
+        if showtime.start_time <= utc_now_naive():
+            raise InvalidBookingError(
+                "Jadwal tayang sudah dimulai atau telah berlalu"
+            )
+
         if not seat_numbers:
             raise InvalidBookingError("Pilih minimal satu kursi")
 
@@ -138,11 +148,21 @@ class BookingService:
     def delete_booking(self, booking_id: int):
         booking = self.get_booking(booking_id)
 
-        tickets = self.ticket_repository.get_by_booking_id(booking_id)
+        if booking.status == "confirmed":
+            raise InvalidBookingError(
+                "Pemesanan yang sudah terkonfirmasi tidak dapat dihapus"
+            )
 
-        for ticket in tickets:
-            self.ticket_repository.delete(ticket)
+        db = self.booking_repository.db
+        try:
+            from app.models.ticket import Ticket
 
-        self.booking_repository.delete(booking)
-
-        return True
+            db.query(Ticket).filter(
+                Ticket.booking_id == booking_id
+            ).delete(synchronize_session=False)
+            db.delete(booking)
+            db.commit()
+            return True
+        except Exception:
+            db.rollback()
+            raise

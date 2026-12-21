@@ -145,7 +145,7 @@ namespace Services {
     class PaymentService {
         -db
         -processors
-        +simulate_payment(booking_id, payment_method, simulate_result)
+        +pay(booking_id, payment_method, result)
         +get_payment_history(booking_id)
     }
 
@@ -385,7 +385,7 @@ Service bertanggung jawab menangani proses bisnis sistem.
 - `ShowtimeService`: menangani jadwal tayang serta validasi film dan waktu tayang.
 - `BookingService`: menangani pemesanan, validasi kursi, transaksi booking, dan reservasi kursi pending.
 - `TicketService`: menangani pembuatan dan pengelolaan tiket yang diaktifkan setelah pembayaran berhasil.
-- `PaymentService`: menangani simulasi pembayaran melalui strategi `IPaymentProcessor`, perubahan status pemesanan, penerbitan tiket setelah pembayaran sukses, dan pembatalan serta pelepasan reservasi saat pembayaran gagal.
+- `PaymentService`: menangani pembayaran melalui strategi `IPaymentProcessor`, perubahan status pemesanan, penerbitan tiket setelah pembayaran sukses, dan pembatalan serta pelepasan reservasi saat pembayaran gagal.
 - `BookingExpiryService`: mengubah booking pending yang melewati batas waktu menjadi expired dan menghapus tiket reservasinya agar kursi dapat dipesan kembali.
 - `AIEvaluationService`: menghubungkan proses evaluasi jawaban dengan implementasi `IAIEvaluator`.
 - `AuditLogService`: mengelola pencatatan dan pembacaan audit log.
@@ -414,7 +414,7 @@ Model merupakan representasi tabel database yang digunakan sistem.
 - `Showtime`: menyimpan jadwal penayangan film.
 - `Booking`: menyimpan informasi pemesanan tiket.
 - `Ticket`: menyimpan informasi tiket yang diterbitkan setelah pembayaran berhasil.
-- `Payment`: menyimpan riwayat pembayaran simulasi untuk setiap pemesanan.
+- `Payment`: menyimpan riwayat pembayaran untuk setiap pemesanan.
 - `AuditLog`: menyimpan catatan aktivitas request API.
 
 ### 4. Relasi Antar Kelas
@@ -427,7 +427,7 @@ Relasi antar kelas dalam sistem dapat dijelaskan sebagai berikut:
 4. `AuditLogService` menggunakan `ILogTracker` untuk pencatatan dan pembacaan audit log.
 5. Setiap service utama menggunakan repository yang sesuai untuk mengakses database.
 6. `BookingService` menggunakan beberapa repository dan `TicketService` untuk membuat booking berstatus pending serta reservasi kursi.
-7. `PaymentService` mengubah status booking dan tiket berdasarkan hasil simulasi pembayaran.
+7. `PaymentService` mengubah status booking dan tiket berdasarkan hasil pembayaran.
 8. `NodeWebSocketServer` mengirim event koneksi dan heartbeat ke seluruh klien frontend.
 9. `DatabaseLogTracker` menyimpan data ke model `AuditLog`.
 10. Satu `Movie` dapat memiliki banyak `Showtime`.

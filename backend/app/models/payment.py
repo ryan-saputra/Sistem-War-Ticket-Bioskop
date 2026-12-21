@@ -9,7 +9,12 @@ class Payment(Base):
     __tablename__ = "payments"
 
     id = Column(Integer, primary_key=True, index=True)
-    booking_id = Column(Integer, ForeignKey("bookings.id"), nullable=False, index=True)
+    booking_id = Column(
+        Integer,
+        ForeignKey("bookings.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
     amount = Column(Numeric(10, 2), nullable=False)
     payment_method = Column(String(30), nullable=False)
     status = Column(String(20), default="pending", nullable=False)

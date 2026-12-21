@@ -11,12 +11,12 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     APP_NAME: str = "Sistem War Ticket Bioskop"
     APP_ENV: str = "development"
-    APP_DEBUG: bool = True
+    APP_DEBUG: bool = False
 
     DATABASE_URL: str
 
     SECRET_KEY: str
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=30, gt=0)
     BOOKING_EXPIRY_MINUTES: int = Field(default=10, gt=0)
 
     CORS_ORIGINS: str = "http://localhost:5173"

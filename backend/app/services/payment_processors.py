@@ -9,7 +9,7 @@ class QrisPaymentProcessor(IPaymentProcessor):
         return "qris"
 
     def create_transaction_reference(self) -> str:
-        return f"SIM-QRIS-{secrets.token_hex(8).upper()}"
+        return f"PAY-QRIS-{secrets.token_hex(8).upper()}"
 
 
 class BankTransferPaymentProcessor(IPaymentProcessor):
@@ -18,7 +18,7 @@ class BankTransferPaymentProcessor(IPaymentProcessor):
         return "bank_transfer"
 
     def create_transaction_reference(self) -> str:
-        return f"SIM-TRANSFER-{secrets.token_hex(8).upper()}"
+        return f"PAY-TRANSFER-{secrets.token_hex(8).upper()}"
 
 
 class EWalletPaymentProcessor(IPaymentProcessor):
@@ -27,7 +27,7 @@ class EWalletPaymentProcessor(IPaymentProcessor):
         return "e_wallet"
 
     def create_transaction_reference(self) -> str:
-        return f"SIM-EWALLET-{secrets.token_hex(8).upper()}"
+        return f"PAY-EWALLET-{secrets.token_hex(8).upper()}"
 
 
 def build_payment_processors() -> dict[str, IPaymentProcessor]:

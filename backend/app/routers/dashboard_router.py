@@ -8,15 +8,18 @@ from app.core.auth import get_current_user, require_admin
 from app.core.database import get_db
 from app.models.booking import Booking
 from app.models.movie import Movie
+from app.models.movie_review import MovieReview
 from app.models.showtime import Showtime
 from app.models.ticket import Ticket
 from app.models.user import User
+from app.services.booking_expiry_service import expire_due_bookings
 
 
 router = APIRouter(tags=["Dashboard dan Laporan"])
 
 
 def build_admin_summary(db: Session) -> dict:
+    expire_due_bookings(db)
     booking_status_rows = (
         db.query(Booking.status, func.count(Booking.id))
         .group_by(Booking.status)
@@ -27,6 +30,11 @@ def build_admin_summary(db: Session) -> dict:
         .filter(Booking.status == "confirmed")
         .scalar()
     )
+    active_tickets = (
+        db.query(func.count(Ticket.id))
+        .filter(Ticket.status == "active")
+        .scalar()
+    )
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -34,7 +42,8 @@ def build_admin_summary(db: Session) -> dict:
         "total_movies": db.query(Movie).count(),
         "total_showtimes": db.query(Showtime).count(),
         "total_bookings": db.query(Booking).count(),
-        "total_tickets": db.query(Ticket).count(),
+        "total_tickets": active_tickets or 0,
+        "total_reviews": db.query(MovieReview).count(),
         "booking_statuses": {
             status: total for status, total in booking_status_rows
         },
@@ -47,6 +56,7 @@ def get_user_dashboard(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    expire_due_bookings(db)
     bookings = (
         db.query(Booking)
         .filter(Booking.user_id == current_user.id)

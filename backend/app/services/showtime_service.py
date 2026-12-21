@@ -128,7 +128,11 @@ class ShowtimeService:
             "end_time", showtime.end_time
         )
 
-        start_time, end_time = self.validate_showtime(start_time, end_time)
+        if "start_time" in update_data or "end_time" in update_data:
+            start_time, end_time = self.validate_showtime(start_time, end_time)
+        else:
+            start_time = self.normalize_datetime(start_time)
+            end_time = self.normalize_datetime(end_time)
         studio = update_data.get("studio", showtime.studio).strip()
         if not studio:
             raise InvalidMovieDataError("Nama studio wajib diisi")

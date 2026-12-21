@@ -6,7 +6,7 @@ Dokumen ini berisi pertanyaan yang mungkin muncul saat dosen meminta penjelasan 
 
 **T: Apa tujuan aplikasi ini?**
 
-J: Aplikasi ini membantu pengguna melihat film dan jadwal, memilih kursi, membuat pemesanan, melakukan simulasi pembayaran, dan menerima e-ticket. Admin mengelola film/jadwal serta memantau laporan dan aktivitas sistem.
+J: Aplikasi ini membantu pengguna melihat film dan jadwal, memilih kursi, membuat pemesanan, melakukan pembayaran, dan menerima e-ticket. Admin mengelola film/jadwal serta memantau laporan dan aktivitas sistem.
 
 **T: Teknologi apa yang digunakan?**
 
@@ -54,13 +54,13 @@ J: Row lock membantu mengatur transaksi yang berjalan bersamaan, sedangkan uniqu
 
 **T: Apa yang terjadi ketika pengguna memesan kursi?**
 
-J: Booking dibuat dengan status `pending` dan kursi direservasi. Tiket belum aktif sebelum pembayaran simulasi berhasil.
+J: Booking dibuat dengan status `pending` dan kursi direservasi. Tiket belum aktif sebelum pembayaran berhasil.
 
 ## 4. Pembayaran dan Tiket
 
 **T: Apakah aplikasi terhubung ke payment gateway sungguhan?**
 
-J: Belum. Aplikasi menyediakan simulasi QRIS, transfer, dan e-wallet untuk demonstrasi akademik.
+J: Belum. Aplikasi menyediakan QRIS, transfer, dan e-wallet untuk demonstrasi akademik.
 
 **T: Apa yang terjadi jika pembayaran berhasil?**
 
@@ -136,7 +136,7 @@ J: Lighthouse mengukur performa, aksesibilitas, best practices, dan SEO. Hasil d
 
 ## 9. Batasan yang Harus Diakui
 
-- Pembayaran masih simulasi; belum ada payment gateway eksternal.
+- Pembayaran masih internal; belum ada payment gateway eksternal.
 - CRUD master studio dan pengaturan layout kursi terpisah belum tersedia. Studio dan kapasitas kursi dikelola melalui jadwal tayang.
 - Booking `pending` memiliki batas pembayaran default 10 menit (`BOOKING_EXPIRY_MINUTES`). Booking kedaluwarsa dan tiket reservasi dilepas saat endpoint booking, kursi, atau pembayaran berikutnya diakses.
 - AI evaluator yang dipakai untuk demonstrasi masih mock evaluator.
@@ -146,7 +146,7 @@ J: Lighthouse mengukur performa, aksesibilitas, best practices, dan SEO. Hasil d
 
 1. Tunjukkan halaman login/registrasi pada `/app`.
 2. Login sebagai pengguna, tampilkan film, jadwal, peta kursi, dan buat booking.
-3. Jalankan pembayaran simulasi berhasil, lalu tunjukkan booking confirmed dan e-ticket.
+3. Jalankan pembayaran berhasil, lalu tunjukkan booking confirmed dan e-ticket.
 4. Tunjukkan pembayaran gagal pada booking uji lain dan kursi kembali tersedia.
 5. Login sebagai admin, tunjukkan manajemen film/jadwal, laporan, dan audit log.
 6. Jalankan dua browser pada halaman monitoring real-time dan tunjukkan online count serta heartbeat.

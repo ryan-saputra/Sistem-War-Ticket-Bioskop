@@ -160,11 +160,11 @@ def test_complete_registration_booking_payment_ticket_flow():
     assert before_payment.json() == []
 
     payment = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=headers,
         json={
             "payment_method": "qris",
-            "simulate_result": "success"
+            "result": "success"
         }
     )
     assert payment.status_code == 201

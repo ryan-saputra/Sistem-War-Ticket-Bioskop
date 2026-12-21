@@ -1,4 +1,4 @@
-"""create simulated payments table
+"""create payments table
 
 Revision ID: c91f7e3a6b20
 Revises: 3b6e2a9c4f10

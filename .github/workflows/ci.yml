@@ -34,9 +34,9 @@ jobs:
           pip install -r requirements.txt
           pip install pytest==9.2.0 httpx
 
-      - name: Create database tables
+      - name: Create database tables via Alembic migration
         run: |
-          python -c "from app.core.database import Base, engine; import app.models.audit_log, app.models.movie, app.models.user, app.models.showtime, app.models.booking, app.models.ticket, app.models.payment; Base.metadata.create_all(bind=engine)"
+          python -m alembic -c backend/alembic.ini upgrade head
 
       - name: Run backend tests
         run: |
@@ -51,7 +51,9 @@ jobs:
           node-version: "24"
 
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/src/app.js
+        run: |
+          node --check frontend/src/app.js
+          node --check frontend/src/csr.js
 
       - name: Install WebSocket server dependencies
         run: npm ci --prefix websocket-server

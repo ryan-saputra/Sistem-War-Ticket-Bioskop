@@ -17,11 +17,11 @@ class PaymentService:
         self.db = db
         self.processors = processors
 
-    def simulate_payment(
+    def pay(
         self,
         booking_id: int,
         payment_method: str,
-        simulate_result: str
+        result: str
     ) -> Payment:
         booking = (
             self.db.query(Booking)
@@ -52,14 +52,14 @@ class PaymentService:
                 "Pembayaran hanya dapat diproses untuk pemesanan berstatus pending"
             )
 
-        if simulate_result not in {"success", "failed"}:
-            raise InvalidPaymentError("Hasil simulasi pembayaran tidak valid")
+        if result not in {"success", "failed"}:
+            raise InvalidPaymentError("Hasil pembayaran tidak valid")
 
         processor = self.processors.get(payment_method)
         if processor is None:
             raise InvalidPaymentError("Metode pembayaran tidak didukung")
 
-        payment_status = "paid" if simulate_result == "success" else "failed"
+        payment_status = "paid" if result == "success" else "failed"
         payment = Payment(
             booking_id=booking.id,
             amount=booking.total_price,

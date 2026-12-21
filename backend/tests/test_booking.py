@@ -152,19 +152,19 @@ def test_booking_crud():
     assert ticket_response.status_code == 200
     assert ticket_response.json() == []
 
-    # SIMULASI PEMBAYARAN BERHASIL
+    # PEMBAYARAN BERHASIL
     payment_response = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=headers,
-        json={"payment_method": "qris", "simulate_result": "success"}
+        json={"payment_method": "qris", "result": "success"}
     )
     assert payment_response.status_code == 201
     assert payment_response.json()["status"] == "paid"
 
     duplicate_payment = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=headers,
-        json={"payment_method": "qris", "simulate_result": "success"}
+        json={"payment_method": "qris", "result": "success"}
     )
     assert duplicate_payment.status_code == 400
 
@@ -205,25 +205,39 @@ def test_booking_crud():
     assert all_tickets_response.status_code == 200
     assert len(all_tickets_response.json()) == 2
 
-    # DELETE BOOKING
-    delete_response = client.delete(
+    # DELETE CONFIRMED BOOKING DITOLAK
+    delete_confirmed = client.delete(
         f"/bookings/{booking_id}",
         headers=headers
     )
+    assert delete_confirmed.status_code == 409
 
-    assert delete_response.status_code == 200
+    # DELETE PENDING BOOKING BERHASIL DAN MELEPAS KURSI
+    pending_booking = client.post("/bookings/", headers=headers, json={
+        "user_id": user_id,
+        "showtime_id": showtime_id,
+        "seat_numbers": ["A3"]
+    })
+    assert pending_booking.status_code == 201
+    pending_id = pending_booking.json()["id"]
 
-    # VERIFY BOOKING DELETED
+    delete_pending = client.delete(
+        f"/bookings/{pending_id}",
+        headers=headers
+    )
+    assert delete_pending.status_code == 200
+
+    # VERIFY PENDING BOOKING DELETED & CONFIRMED BOOKING REMAINS
     verify_response = client.get("/bookings/", headers=headers)
-
     assert verify_response.status_code == 200
-    assert verify_response.json() == []
+    assert [item["id"] for item in verify_response.json()] == [booking_id]
 
-    # VERIFY TICKETS DELETED
-    verify_tickets = client.get("/tickets/", headers=headers)
-
-    assert verify_tickets.status_code == 200
-    assert verify_tickets.json() == []
+    seats = client.get(f"/showtimes/{showtime_id}/seats")
+    seat_a3 = next(
+        seat for seat in seats.json()["seats"]
+        if seat["seat_number"] == "A3"
+    )
+    assert seat_a3["status"] == "available"
 
 
 def test_booking_duplicate_seat():
@@ -350,9 +364,9 @@ def test_user_cannot_access_another_users_booking_or_ticket():
     assert booking_response.status_code == 201
     booking_id = booking_response.json()["id"]
     payment_response = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=owner_headers,
-        json={"payment_method": "qris", "simulate_result": "success"}
+        json={"payment_method": "qris", "result": "success"}
     )
     assert payment_response.status_code == 201
 
@@ -482,9 +496,9 @@ def test_failed_payment_cancels_booking_and_releases_seats():
     assert booking_response.json()["status"] == "pending"
 
     payment_response = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=headers,
-        json={"payment_method": "e_wallet", "simulate_result": "failed"}
+        json={"payment_method": "e_wallet", "result": "failed"}
     )
     assert payment_response.status_code == 201
     assert payment_response.json()["status"] == "failed"
@@ -573,9 +587,9 @@ def test_expired_booking_cannot_be_paid():
     db.close()
 
     payment = client.post(
-        f"/payments/{booking_id}/simulate",
+        f"/payments/{booking_id}/pay",
         headers=headers,
-        json={"payment_method": "qris", "simulate_result": "success"}
+        json={"payment_method": "qris", "result": "success"}
     )
     assert payment.status_code == 400
     assert "kedaluwarsa" in payment.json()["detail"]
@@ -599,9 +613,9 @@ def test_all_payment_processor_strategies_work(payment_method):
     assert created.status_code == 201
 
     payment = client.post(
-        f"/payments/{created.json()['id']}/simulate",
+        f"/payments/{created.json()['id']}/pay",
         headers=headers,
-        json={"payment_method": payment_method, "simulate_result": "success"}
+        json={"payment_method": payment_method, "result": "success"}
     )
     assert payment.status_code == 201
     assert payment.json()["payment_method"] == payment_method
@@ -619,9 +633,9 @@ def test_unsupported_payment_method_is_rejected_by_processor_registry():
     assert booking.status_code == 201
 
     response = client.post(
-        f"/payments/{booking.json()['id']}/simulate",
+        f"/payments/{booking.json()['id']}/pay",
         headers=headers,
-        json={"payment_method": "unsupported_method", "simulate_result": "success"}
+        json={"payment_method": "unsupported_method", "result": "success"}
     )
     assert response.status_code == 400
     assert response.json()["detail"] == "Metode pembayaran tidak didukung"
@@ -640,3 +654,111 @@ def test_booking_rejects_seat_number_outside_showtime_layout():
     )
     assert response.status_code == 400
     assert response.json()["detail"] == "Kursi Z99 tidak tersedia pada jadwal ini"
+
+
+def test_booking_rejects_past_showtime():
+    user_id, showtime_id = create_test_data()
+    db = TestingSessionLocal()
+    showtime = db.query(Showtime).filter_by(id=showtime_id).one()
+    showtime.start_time = utc_now_naive() - timedelta(hours=1)
+    showtime.end_time = utc_now_naive() + timedelta(hours=1)
+    db.commit()
+    db.close()
+
+    response = client.post(
+        "/bookings/",
+        headers=user_headers(user_id),
+        json={
+            "user_id": user_id,
+            "showtime_id": showtime_id,
+            "seat_numbers": ["A1"]
+        }
+    )
+    assert response.status_code == 400
+    assert "sudah dimulai" in response.json()["detail"]
+
+
+def test_booking_rejects_inactive_movie():
+    user_id, showtime_id = create_test_data()
+    db = TestingSessionLocal()
+    showtime = db.query(Showtime).filter_by(id=showtime_id).one()
+    showtime.movie.status = "inactive"
+    db.commit()
+    db.close()
+
+    response = client.post(
+        "/bookings/",
+        headers=user_headers(user_id),
+        json={
+            "user_id": user_id,
+            "showtime_id": showtime_id,
+            "seat_numbers": ["A1"]
+        }
+    )
+    assert response.status_code == 400
+    assert "tidak aktif" in response.json()["detail"]
+
+
+def test_confirmed_booking_cannot_be_deleted():
+    user_id, showtime_id = create_test_data()
+    headers = user_headers(user_id)
+    booking = client.post(
+        "/bookings/",
+        headers=headers,
+        json={
+            "user_id": user_id,
+            "showtime_id": showtime_id,
+            "seat_numbers": ["A5"]
+        }
+    )
+    assert booking.status_code == 201
+    booking_id = booking.json()["id"]
+
+    payment = client.post(
+        f"/payments/{booking_id}/pay",
+        headers=headers,
+        json={"payment_method": "qris", "result": "success"}
+    )
+    assert payment.status_code == 201
+
+    delete_response = client.delete(f"/bookings/{booking_id}", headers=headers)
+    assert delete_response.status_code == 409
+    assert "terkonfirmasi" in delete_response.json()["detail"]
+
+
+def test_tickets_by_booking_checks_existence_and_ownership():
+    user_id, showtime_id = create_test_data()
+    headers = user_headers(user_id)
+
+    missing = client.get("/tickets/booking/99999", headers=headers)
+    assert missing.status_code == 404
+
+    booking = client.post(
+        "/bookings/",
+        headers=headers,
+        json={
+            "user_id": user_id,
+            "showtime_id": showtime_id,
+            "seat_numbers": ["A6"]
+        }
+    )
+    booking_id = booking.json()["id"]
+
+    db = TestingSessionLocal()
+    other_user = User(
+        name="User Lain",
+        email="other-ticket@example.com",
+        hashed_password=hash_password("Password123"),
+        role="user"
+    )
+    db.add(other_user)
+    db.commit()
+    db.refresh(other_user)
+    other_id = other_user.id
+    db.close()
+
+    forbidden = client.get(
+        f"/tickets/booking/{booking_id}",
+        headers=user_headers(other_id)
+    )
+    assert forbidden.status_code == 403

@@ -11,7 +11,7 @@ Use Case Diagram digunakan untuk menggambarkan hubungan antara aktor dengan fung
 
 **Pengguna**
 
-Melakukan registrasi/login, melihat film dan jadwal, memilih kursi, melakukan pemesanan, menjalankan pembayaran simulasi, dan melihat tiket miliknya.
+Melakukan registrasi/login, melihat film dan jadwal, memilih kursi, melakukan pemesanan, menjalankan pembayaran, dan melihat tiket miliknya.
 
 **Admin**
 
@@ -38,7 +38,7 @@ Kedua aktor berinteraksi dengan aplikasi melalui halaman web dan REST API sesuai
 | UC-13 | Melihat Audit Log | Melihat catatan aktivitas request sistem |
 | UC-14 | Memeriksa Kondisi Sistem | Memeriksa kondisi layanan melalui endpoint health |
 | UC-15 | Memilih Kursi | Melihat ketersediaan dan memilih kursi pada jadwal tayang |
-| UC-16 | Membayar Pemesanan | Menjalankan simulasi pembayaran dan melihat riwayat transaksi |
+| UC-16 | Membayar Pemesanan | Menjalankan pembayaran dan melihat riwayat transaksi |
 | UC-17 | Melihat Dashboard | Melihat ringkasan aktivitas pengguna atau statistik admin |
 | UC-18 | Melihat Laporan | Melihat ringkasan pemesanan dan pendapatan (admin) |
 | UC-19 | Mengelola Data Admin | Mengelola film dan jadwal tayang dengan hak akses admin |
@@ -117,7 +117,7 @@ flowchart LR
 13. **Melihat Audit Log:** admin dapat mengakses catatan aktivitas request yang tersimpan.
 14. **Memeriksa Kondisi Sistem:** pengguna atau klien sistem dapat memeriksa kondisi layanan backend melalui endpoint health.
 15. **Memilih Kursi:** pengguna melihat peta kursi, status tersedia/terisi, dan memilih kursi untuk jadwal tertentu.
-16. **Membayar Pemesanan:** pengguna menjalankan simulasi pembayaran QRIS, transfer, atau e-wallet. Pembayaran sukses menerbitkan tiket; pembayaran gagal membatalkan booking dan melepas reservasi.
+16. **Membayar Pemesanan:** pengguna menjalankan pembayaran QRIS, transfer, atau e-wallet. Pembayaran sukses menerbitkan tiket; pembayaran gagal membatalkan booking dan melepas reservasi.
 17. **Melihat Dashboard:** pengguna melihat ringkasan pemesanan miliknya, sedangkan admin melihat statistik sistem.
 18. **Melihat Laporan:** admin melihat ringkasan jumlah pengguna, film, jadwal, pemesanan, tiket, dan pendapatan terkonfirmasi.
 19. **Mengelola Data Admin:** admin dapat menambah, mengubah, dan menghapus data film serta jadwal tayang.

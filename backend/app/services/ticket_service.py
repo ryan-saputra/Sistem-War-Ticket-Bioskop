@@ -33,7 +33,13 @@ class TicketService:
         try:
             return self.ticket_repository.create(ticket_data, commit=commit)
         except IntegrityError as error:
-            self.ticket_repository.db.rollback()
+            if commit:
+                self.ticket_repository.db.rollback()
+            error_text = str(error).lower()
+            if "ticket_code" in error_text:
+                raise InvalidBookingError(
+                    "Gagal membuat kode tiket unik, silakan coba kembali"
+                ) from error
             raise InvalidBookingError(
                 f"Kursi {seat_number} baru saja dipesan pengguna lain"
             ) from error

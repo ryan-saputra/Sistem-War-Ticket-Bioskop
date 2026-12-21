@@ -4,9 +4,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class PaymentSimulationCreate(BaseModel):
+class PaymentCreate(BaseModel):
     payment_method: str = Field(default="qris", min_length=1, max_length=32)
-    simulate_result: Literal["success", "failed"] = "success"
+    result: Literal["success", "failed"] = "success"
 
 
 class PaymentResponse(BaseModel):

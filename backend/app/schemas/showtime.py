@@ -1,6 +1,6 @@
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ShowtimeCreate(BaseModel):
@@ -9,7 +9,15 @@ class ShowtimeCreate(BaseModel):
     end_time: datetime
     price: float = Field(gt=0)
     studio: str = Field(min_length=1, max_length=50)
-    total_seats: int = Field(gt=0)
+    total_seats: int = Field(gt=0, le=500)
+
+    @field_validator("studio")
+    @classmethod
+    def strip_studio(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Nama studio wajib diisi")
+        return cleaned
 
 
 class ShowtimeUpdate(BaseModel):
@@ -18,7 +26,17 @@ class ShowtimeUpdate(BaseModel):
     end_time: datetime | None = None
     price: float | None = Field(default=None, gt=0)
     studio: str | None = Field(default=None, min_length=1, max_length=50)
-    total_seats: int | None = Field(default=None, gt=0)
+    total_seats: int | None = Field(default=None, gt=0, le=500)
+
+    @field_validator("studio")
+    @classmethod
+    def strip_studio(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Nama studio wajib diisi")
+        return cleaned
 
 
 class ShowtimeResponse(BaseModel):

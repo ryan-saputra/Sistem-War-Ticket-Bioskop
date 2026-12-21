@@ -109,6 +109,10 @@ td { padding: 13px 12px; border-bottom: 1px solid #edf0f4; color: #455269; }
 .ticket-code { display: grid; gap: 6px; padding: 12px 16px; border-radius: 9px; background: #f7f8fb; text-align: right; }
 .ticket-code small { color: #99a3b2; font-size: 9px; letter-spacing: 1px; }
 .ticket-code strong { color: #26364f; font-size: 16px; letter-spacing: 1px; }
+.review-card { align-items: flex-start; }
+.review-body { min-width: 0; flex: 1; }
+.review-stars { color: #d97706; letter-spacing: 1px; }
+.review-comment { margin: 8px 0; color: #2c3a52 !important; font-size: 13px !important; line-height: 1.6; overflow-wrap: anywhere; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
 .form-grid .span-all { grid-column: 1 / -1; }
 .form-grid button { justify-self: start; }

@@ -126,6 +126,7 @@ async function navigate(page) {
     else if (page === "showtimes") await renderShowtimes();
     else if (page === "bookings") await renderBookings();
     else if (page === "tickets") await renderTickets();
+    else if (page === "reviews") await renderReviews();
     else if (page === "admin") await renderAdmin();
     else if (page === "reports") await renderReports();
     else if (page === "audit") await renderAudit();
@@ -170,17 +171,27 @@ async function renderMovies() {
 
 async function renderShowtimes() {
   const [showtimes, movies] = await Promise.all([api("/showtimes/"), api("/movies/")]);
-  const movieMap = new Map(movies.map((movie) => [movie.id, movie.title]));
-  const cards = showtimes.map((showtime) => `
+  const movieMap = new Map(movies.map((movie) => [movie.id, movie]));
+  const now = Date.now();
+  const upcomingShowtimes = showtimes.filter((showtime) => {
+    const movie = movieMap.get(showtime.movie_id);
+    if (movie && movie.status !== "active") return false;
+    const rawStart = showtime.start_time;
+    const normalized = typeof rawStart === "string" && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(rawStart)
+      ? `${rawStart}Z`
+      : rawStart;
+    return new Date(normalized).getTime() > now;
+  });
+  const cards = upcomingShowtimes.map((showtime) => `
     <article class="showtime-card">
-      <div><p class="eyebrow">JADWAL #${showtime.id}</p><h2>${escapeHtml(movieMap.get(showtime.movie_id) || "Film")}</h2>
+      <div><p class="eyebrow">JADWAL #${showtime.id}</p><h2>${escapeHtml(movieMap.get(showtime.movie_id)?.title || "Film")}</h2>
       <p>${escapeHtml(showtime.studio)} · ${showtime.total_seats} kursi</p>
       <p class="muted">${dateTime(showtime.start_time)} – ${dateTime(showtime.end_time)}</p></div>
       <div class="showtime-action"><strong>${money(showtime.price)}</strong>
       <button class="button button-primary" data-select-showtime="${showtime.id}">Pilih kursi</button></div>
     </article>`).join("");
-  pageContent.innerHTML = pageHeader("PEMESANAN", "Jadwal & kursi", "Pilih jadwal, lalu pilih kursi yang masih tersedia.") +
-    (cards ? `<div class="stack">${cards}</div>` : '<div class="empty-panel">Belum ada jadwal tayang.</div>');
+  pageContent.innerHTML = pageHeader("PEMESANAN", "Jadwal & kursi", "Pilih jadwal yang akan datang, lalu pilih kursi yang masih tersedia.") +
+    (cards ? `<div class="stack">${cards}</div>` : '<div class="empty-panel">Belum ada jadwal tayang aktif mendatang.</div>');
 }
 
 async function selectShowtime(showtimeId) {
@@ -251,8 +262,14 @@ async function renderBookings() {
     const paymentHistory = payments.map((payment) => `<p class="muted small">Pembayaran ${escapeHtml(payment.payment_method)}: ${escapeHtml(payment.status)} · ${escapeHtml(payment.transaction_reference)}</p>`).join("");
     const paymentAction = booking.status === "pending"
       ? `<div class="button-row">
-          <button class="button button-primary" data-pay-booking="${booking.id}" data-pay-result="success">Simulasikan berhasil (QRIS)</button>
-          <button class="button button-danger" data-pay-booking="${booking.id}" data-pay-result="failed">Simulasikan gagal (QRIS)</button>
+          <select class="button button-quiet button-small" data-pay-method="${booking.id}" aria-label="Metode pembayaran">
+            <option value="qris">QRIS</option>
+            <option value="bank_transfer">Transfer Bank</option>
+            <option value="e_wallet">E-Wallet</option>
+          </select>
+          <button class="button button-primary" data-pay-booking="${booking.id}" data-pay-result="success">Bayar berhasil</button>
+          <button class="button button-danger" data-pay-booking="${booking.id}" data-pay-result="failed">Bayar gagal</button>
+          <button class="button button-quiet" data-cancel-booking="${booking.id}">Hapus pending</button>
         </div>`
       : "";
     return `<article class="booking-card"><div class="panel-heading"><div><p class="eyebrow">BOOKING #${booking.id}</p>
@@ -277,6 +294,120 @@ async function renderTickets() {
     (cards ? `<div class="stack">${cards}</div>` : '<div class="empty-panel">Belum ada tiket yang diterbitkan.</div>');
 }
 
+async function renderReviews() {
+  // Muat katalog terlebih dahulu agar formulir tetap tersedia walau daftar ulasan gagal.
+  const movies = await api("/movies/");
+  let reviews = [];
+  let reviewsLoadError = "";
+
+  try {
+    reviews = await api("/reviews/");
+  } catch (error) {
+    reviewsLoadError = error.message || "Daftar ulasan belum dapat dimuat.";
+  }
+
+  const options = movies.map((movie) =>
+    `<option value="${movie.id}">${escapeHtml(movie.title)}</option>`
+  ).join("");
+
+  const reviewCards = reviews.map((review) => {
+    const canDelete = currentUser.role === "admin" || review.user_id === currentUser.id;
+    const rating = Math.min(5, Math.max(1, Number(review.rating) || 1));
+    const stars = "★".repeat(rating) + "☆".repeat(5 - rating);
+    const score = Number(review.ai_score);
+    const gradeClass = ["A", "B"].includes(review.ai_grade)
+      ? "success"
+      : review.ai_grade === "D" ? "danger" : "";
+    const fallbackBadge = review.fallback_used
+      ? ' <span class="status-tag">Fallback aktif</span>'
+      : "";
+    const ratingMismatch = /Konsistensi rating \d\/5: perlu dikonfirmasi/i.test(review.ai_notes || "");
+    const ratingConsistent = /Konsistensi rating \d\/5: sesuai/i.test(review.ai_notes || "");
+    const consistencyBadge = ratingMismatch
+      ? ' <span class="status-tag danger">Rating perlu dikonfirmasi</span>'
+      : ratingConsistent
+        ? ' <span class="status-tag success">Rating konsisten</span>'
+        : ' <span class="status-tag">Konsistensi belum dapat dinilai</span>';
+
+    return `<article class="booking-card review-card">
+      <div class="review-body">
+        <p class="eyebrow">${escapeHtml(review.movie_title)} · ${escapeHtml(review.user_name)}</p>
+        <h2><span class="review-stars" aria-label="Rating ${rating} dari 5">${stars}</span> · ${rating}/5</h2>
+        <p class="review-comment">${escapeHtml(review.comment)}</p>
+        <p class="muted small">Hasil AI Evaluator:
+          <span class="status-tag ${gradeClass}">Grade ${escapeHtml(review.ai_grade)} · ${Number.isFinite(score) ? score.toFixed(2) : "N/A"}</span>
+          ${consistencyBadge}${fallbackBadge} — ${escapeHtml(review.ai_notes)}
+        </p>
+        <p class="muted small">${dateTime(review.created_at)}</p>
+      </div>
+      ${canDelete ? `<button class="button button-danger button-small" data-delete-review="${review.id}">Hapus</button>` : ""}
+    </article>`;
+  }).join("");
+
+  pageContent.innerHTML = pageHeader(
+    "AI EVALUATOR",
+    "Ulasan film",
+    "AI Evaluator menilai kualitas isi ulasan, aspek film, sentimen, relevansi, dan kesesuaian komentar dengan rating bintang."
+  ) +
+    `<section class="panel">
+      <div class="panel-heading">
+        <h2>AI Evaluator aktif</h2>
+        <span class="status-tag success">Evaluasi otomatis</span>
+      </div>
+      <p class="muted">Penilaian menggabungkan kualitas ulasan (35%), aspek film (25%), sentimen (15%), konsistensi rating (20%), dan relevansi film (5%). Jika isi komentar tidak sejalan dengan bintang, sistem memberi peringatan untuk dikonfirmasi tanpa mengubah rating pengguna.</p>
+      <h2>Tulis ulasan baru</h2>
+      <form id="review-form" class="form-grid">
+        <label>Film<select name="movie_id" required ${movies.length ? "" : "disabled"}>${options || '<option value="">Belum ada film aktif</option>'}</select></label>
+        <label>Rating<select name="rating" required>
+          <option value="5">5 - Sangat bagus</option>
+          <option value="4">4 - Bagus</option>
+          <option value="3">3 - Cukup</option>
+          <option value="2">2 - Kurang</option>
+          <option value="1">1 - Kecewa</option>
+        </select></label>
+        <label class="span-all">Komentar ulasan<textarea name="comment" rows="3" minlength="5" maxlength="1000" required placeholder="Ceritakan alur cerita, akting, visual, audio, dan pengalaman menonton Anda..."></textarea></label>
+        <button class="button button-primary" type="submit" ${movies.length ? "" : "disabled"}>Kirim & evaluasi AI</button>
+      </form>
+      ${movies.length ? "" : '<p class="muted small">Belum ada data film. Admin perlu menambahkan film terlebih dahulu.</p>'}
+    </section>` +
+    (reviewsLoadError
+      ? `<div class="notice error">Formulir AI Evaluator tetap tersedia, tetapi daftar ulasan gagal dimuat: ${escapeHtml(reviewsLoadError)}</div>`
+      : reviewCards
+        ? `<div class="stack">${reviewCards}</div>`
+        : '<div class="empty-panel">Belum ada ulasan film. Jadilah yang pertama!</div>');
+
+  const formEl = $("#review-form");
+  if (!formEl) return;
+
+  formEl.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(formEl);
+    const submitBtn = formEl.querySelector("button[type='submit']");
+    const originalLabel = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "AI sedang mengevaluasi...";
+
+    try {
+      const created = await api("/reviews/", {
+        method: "POST",
+        body: JSON.stringify({
+          movie_id: Number(form.get("movie_id")),
+          rating: Number(form.get("rating")),
+          comment: String(form.get("comment") || "").trim()
+        })
+      });
+
+      const score = Number(created.ai_score);
+      showToast(`Ulasan tersimpan · Grade AI ${created.ai_grade} (${Number.isFinite(score) ? score.toFixed(2) : "N/A"})`);
+      await renderReviews();
+    } catch (error) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalLabel;
+      showToast(error.message || "Ulasan gagal dikirim.", true);
+    }
+  });
+}
+
 async function renderAdmin() {
   if (currentUser.role !== "admin") throw new Error("Halaman ini hanya dapat diakses admin.");
   const [summary, movies, showtimes] = await Promise.all([
@@ -285,7 +416,8 @@ async function renderAdmin() {
   pageContent.innerHTML = pageHeader("AREA ADMIN", "Dashboard admin", "Ringkasan sistem dan pengelolaan data utama.") +
     `<div class="stats-grid">${statCard("Pengguna", summary.total_users)}
       ${statCard("Film", summary.total_movies)}${statCard("Jadwal", summary.total_showtimes)}
-      ${statCard("Pemesanan", summary.total_bookings)}${statCard("Tiket", summary.total_tickets)}
+      ${statCard("Pemesanan", summary.total_bookings)}${statCard("Tiket aktif", summary.total_tickets)}
+      ${statCard("Ulasan", summary.total_reviews || 0)}
       ${statCard("Pendapatan terkonfirmasi", money(summary.confirmed_booking_revenue))}</div>
       <section class="panel"><h2>Tambah film</h2><form id="movie-form" class="form-grid">
         <label>Judul<input name="title" required maxlength="150"></label>
@@ -325,11 +457,24 @@ async function renderAdmin() {
   $("#showtime-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const startRaw = form.get("start_time");
+    const endRaw = form.get("end_time");
+    const movieId = Number(form.get("movie_id"));
+    if (!movieId) {
+      showToast("Tambahkan film terlebih dahulu sebelum membuat jadwal.", true);
+      return;
+    }
+    const startDate = new Date(startRaw);
+    const endDate = new Date(endRaw);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      showToast("Waktu mulai dan selesai harus valid.", true);
+      return;
+    }
     try {
       await api("/showtimes/", { method: "POST", body: JSON.stringify({
-        movie_id: Number(form.get("movie_id")), studio: form.get("studio"),
-        start_time: new Date(form.get("start_time")).toISOString(),
-        end_time: new Date(form.get("end_time")).toISOString(),
+        movie_id: movieId, studio: form.get("studio"),
+        start_time: startDate.toISOString(),
+        end_time: endDate.toISOString(),
         price: Number(form.get("price")), total_seats: Number(form.get("total_seats"))
       })});
       showToast("Jadwal berhasil ditambahkan.");
@@ -362,7 +507,7 @@ async function renderAudit() {
     <tr><td>${escapeHtml(entry.ip_address)}</td><td>${escapeHtml(entry.endpoint)}</td>
     <td><span class="status-tag">${entry.status_code}</span></td></tr>`).join("");
   const groupedEndpoints = Object.entries(data.endpoints_by_status || {}).map(([status, endpoints]) =>
-    `<tr><td>${status}</td><td>${endpoints.map(escapeHtml).join(", ")}</td></tr>`
+    `<tr><td>${status}</td><td>${endpoints.slice(0, 20).map(escapeHtml).join(", ")}${endpoints.length > 20 ? ` (+${endpoints.length - 20} lainnya)` : ""}</td></tr>`
   ).join("");
   pageContent.innerHTML = pageHeader("PEMANTAUAN", "Audit log", "Riwayat request yang tercatat oleh sistem.") +
     `<div class="stats-grid">${statCard("Total request", data.total_requests)}
@@ -377,11 +522,14 @@ function renderRealtime() {
     `<section class="panel"><div class="realtime-top"><div><span class="eyebrow">PENGGUNA ONLINE</span><strong id="online-count">0</strong></div>
     <span id="ws-state" class="status-tag">Menghubungkan...</span></div><div id="ws-history" class="event-list"></div></section>`;
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  socket = new WebSocket(`${protocol}//${location.hostname}:8765`);
+  const wsUrl = window.WAR_TICKET_WS_URL || `${protocol}//${location.hostname}:8765`;
+  socket = new WebSocket(wsUrl);
   socket.onopen = () => { $("#ws-state").textContent = "Terhubung"; $("#ws-state").className = "status-tag success"; };
   socket.onmessage = (message) => {
     const event = JSON.parse(message.data);
     $("#online-count").textContent = event.online_count;
+    const historyEl = $("#ws-history");
+    if (!historyEl) return;
     const item = document.createElement("div");
     item.className = "event-row";
     const label = document.createElement("strong");
@@ -389,7 +537,10 @@ function renderRealtime() {
     const time = document.createElement("span");
     time.textContent = dateTime(event.timestamp);
     item.append(label, time);
-    $("#ws-history").prepend(item);
+    historyEl.prepend(item);
+    while (historyEl.children.length > 50) {
+      historyEl.removeChild(historyEl.lastElementChild);
+    }
   };
   socket.onerror = () => { $("#ws-state").textContent = "Kesalahan koneksi"; $("#ws-state").className = "status-tag danger"; };
   socket.onclose = () => {
@@ -436,21 +587,39 @@ pageContent.addEventListener("click", async (event) => {
   if (payBooking) {
     const result = payBooking.dataset.payResult;
     const bookingId = payBooking.dataset.payBooking;
-    if (result === "failed" && !confirm("Simulasikan pembayaran gagal? Booking akan dibatalkan dan kursi dikembalikan.")) return;
-    const actionButtons = pageContent.querySelectorAll(`[data-pay-booking="${bookingId}"]`);
+    const methodSelect = pageContent.querySelector(`[data-pay-method="${bookingId}"]`);
+    const paymentMethod = methodSelect ? methodSelect.value : "qris";
+    if (result === "failed" && !confirm("Pembayaran gagal? Booking akan dibatalkan dan kursi dikembalikan.")) return;
+    const actionButtons = pageContent.querySelectorAll(`[data-pay-booking="${bookingId}"], [data-cancel-booking="${bookingId}"]`);
     actionButtons.forEach((button) => { button.disabled = true; });
     try {
-      await api(`/payments/${bookingId}/simulate`, {
+      await api(`/payments/${bookingId}/pay`, {
         method: "POST",
-        body: JSON.stringify({ payment_method: "qris", simulate_result: result })
+        body: JSON.stringify({ payment_method: paymentMethod, result: result })
       });
       if (result === "failed") {
         showToast("Pembayaran gagal. Pemesanan dibatalkan dan kursi dikembalikan.");
       } else {
         showToast("Pembayaran berhasil. E-ticket telah diterbitkan.");
       }
-      await renderBookings();
-    } catch (error) { showToast(error.message, true); await renderBookings(); }
+      if (currentUser) await renderBookings();
+    } catch (error) {
+      if (currentUser) {
+        showToast(error.message, true);
+        await renderBookings();
+      }
+    }
+    return;
+  }
+  const cancelBooking = event.target.closest("[data-cancel-booking]");
+  if (cancelBooking && confirm("Hapus pemesanan pending ini dan kembalikan kursi?")) {
+    try {
+      await api(`/bookings/${cancelBooking.dataset.cancelBooking}`, { method: "DELETE" });
+      showToast("Pemesanan pending berhasil dihapus.");
+      if (currentUser) await renderBookings();
+    } catch (error) {
+      if (currentUser) showToast(error.message, true);
+    }
     return;
   }
   const editMovie = event.target.closest("[data-edit-movie]");
@@ -495,6 +664,17 @@ pageContent.addEventListener("click", async (event) => {
     } catch (error) { showToast(error.message, true); }
     return;
   }
+  const removeReview = event.target.closest("[data-delete-review]");
+  if (removeReview && confirm("Hapus ulasan ini?")) {
+    try {
+      await api(`/reviews/${removeReview.dataset.deleteReview}`, { method: "DELETE" });
+      showToast("Ulasan berhasil dihapus.");
+      if (currentUser) await renderReviews();
+    } catch (error) {
+      if (currentUser) showToast(error.message, true);
+    }
+    return;
+  }
   const remove = event.target.closest("[data-delete-movie]");
   if (remove && confirm("Hapus film ini?")) {
     try {
@@ -507,7 +687,8 @@ pageContent.addEventListener("click", async (event) => {
 
 async function initialize() {
   try {
-    await fetch("/health");
+    const response = await fetch("/health");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     $("#connection-label").textContent = "API aktif";
     $("#connection-label").classList.add("online");
   } catch {

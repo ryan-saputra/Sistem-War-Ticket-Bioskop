@@ -11,9 +11,13 @@ class AIEvaluationService:
     def evaluate_answer(
         self,
         answer: str,
-        reference: str
+        reference: str,
+        rating: int | None = None
     ) -> GradingSummary:
-        return self.evaluator.evaluate(
-            answer=answer,
-            reference=reference
-        )
+        evaluation_data = {
+            "answer": answer,
+            "reference": reference
+        }
+        if rating is not None:
+            evaluation_data["rating"] = rating
+        return self.evaluator.evaluate(**evaluation_data)

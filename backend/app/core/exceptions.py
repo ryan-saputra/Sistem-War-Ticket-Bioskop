@@ -35,5 +35,5 @@ class InvalidBookingError(Exception):
 
 
 class InvalidPaymentError(Exception):
-    """Terjadi ketika simulasi pembayaran tidak memenuhi aturan bisnis."""
+    """Terjadi ketika pembayaran tidak memenuhi aturan bisnis."""
     pass

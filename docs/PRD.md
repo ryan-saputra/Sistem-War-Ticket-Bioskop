@@ -73,9 +73,9 @@ Sistem memiliki role `user` dan `admin`. Pengguna dapat mengelola pemesanan mili
 | FR-19 | Sistem menyediakan endpoint pemeriksaan kondisi layanan. |
 | FR-20 | Sistem menerapkan otorisasi berbasis role admin dan kepemilikan data pengguna. |
 | FR-21 | Sistem menyediakan dashboard pengguna dan dashboard ringkasan admin. |
-| FR-22 | Sistem menyediakan simulasi pembayaran dan riwayat transaksi. |
+| FR-22 | Sistem menyediakan pembayaran dan riwayat transaksi. |
 | FR-23 | Sistem menyediakan peta ketersediaan kursi dan mencegah double booking. |
-| FR-24 | Sistem menerbitkan tiket aktif setelah pembayaran simulasi berhasil. |
+| FR-24 | Sistem menerbitkan tiket aktif setelah pembayaran berhasil. |
 | FR-25 | Sistem menyediakan server WebSocket Node.js dengan heartbeat berkala dan jumlah klien online. |
 
 ## 7. Non-Functional Requirements
@@ -98,7 +98,7 @@ Ruang lingkup aplikasi meliputi:
 - Pengelolaan jadwal tayang.
 - Pencarian jadwal berdasarkan film.
 - Pembuatan dan pengelolaan pemesanan.
-- Simulasi pembayaran QRIS, transfer, dan e-wallet.
+- Pembayaran QRIS, transfer, dan e-wallet.
 - Riwayat pembayaran dan penerbitan e-ticket setelah pembayaran sukses.
 - Reservasi kursi dan pencegahan pemesanan kursi ganda.
 - Pencatatan audit log.
@@ -112,7 +112,7 @@ Ruang lingkup aplikasi meliputi:
 ## 9. Batasan Sistem
 
 1. Evaluasi jawaban masih menggunakan mock AI evaluator dan belum terhubung dengan model AI eksternal.
-2. Sistem menyediakan simulasi pembayaran internal dan belum mengintegrasikan payment gateway eksternal.
+2. Sistem menyediakan pembayaran internal dan belum mengintegrasikan payment gateway eksternal.
 3. Dashboard pengguna dan admin tersedia pada frontend; CRUD master studio dan pengaturan layout kursi khusus belum tersedia.
 4. Sistem belum menyediakan integrasi dengan layanan pemesanan tiket bioskop eksternal.
 5. Halaman CSR dan SSR difokuskan pada penyajian data film.
@@ -140,7 +140,7 @@ Ruang lingkup aplikasi meliputi:
 
 Project Requirement Document ini menjelaskan kebutuhan, tujuan, ruang lingkup, dan batasan pengembangan Sistem War Ticket Bioskop. Sistem dirancang untuk mengelola data film, jadwal tayang, pengguna, pemesanan, dan tiket melalui backend berbasis FastAPI.
 
-Selain fungsi utama tersebut, proyek ini menerapkan autentikasi dan otorisasi berbasis role, dashboard, laporan, audit log, reservasi kursi, pembayaran simulasi, e-ticket, evaluasi jawaban, retry/fallback, server WebSocket Node.js, CSR, SSR, pengujian otomatis, serta Continuous Integration. Dokumen ini menjadi acuan dalam proses pengembangan, pengujian, dan pemeliharaan sistem.
+Selain fungsi utama tersebut, proyek ini menerapkan autentikasi dan otorisasi berbasis role, dashboard, laporan, audit log, reservasi kursi, pembayaran, e-ticket, evaluasi jawaban, retry/fallback, server WebSocket Node.js, CSR, SSR, pengujian otomatis, serta Continuous Integration. Dokumen ini menjadi acuan dalam proses pengembangan, pengujian, dan pemeliharaan sistem.
 
 ---
 

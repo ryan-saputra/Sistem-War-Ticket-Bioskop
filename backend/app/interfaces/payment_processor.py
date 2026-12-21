@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 
 class IPaymentProcessor(ABC):
-    """Kontrak untuk strategi metode pembayaran simulasi."""
+    """Kontrak untuk strategi metode pembayaran."""
 
     @property
     @abstractmethod

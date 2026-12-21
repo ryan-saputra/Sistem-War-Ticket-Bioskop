@@ -21,7 +21,7 @@ def test_payment_processors_follow_same_contract():
     for processor in processors:
         method, reference = process_with_contract(processor)
         assert method == processor.method
-        assert reference.startswith("SIM-")
+        assert reference.startswith("PAY-")
         assert len(reference) <= 64
 
 

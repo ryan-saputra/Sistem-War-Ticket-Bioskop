@@ -56,8 +56,8 @@ Endpoint ini digunakan untuk mengelola data film.
 - `duration`: Durasi film dalam menit, wajib berupa bilangan positif.
 - `description`: Deskripsi film, opsional.
 - `release_date`: Tanggal rilis film, opsional.
-- `poster_url`: URL poster film, opsional.
-- `status`: Status film, secara default bernilai `active`.
+- `poster_url`: URL poster film, opsional (harus diawali `http://`, `https://`, atau `/`).
+- `status`: Status film (`active` atau `inactive`), secara default bernilai `active`.
 
 ### 3.2 Showtime Management
 
@@ -92,7 +92,7 @@ Endpoint ini digunakan untuk mengelola jadwal penayangan film.
 - `end_time`: Waktu selesai penayangan.
 - `price`: Harga tiket dengan nilai positif.
 - `studio`: Nama studio, maksimal 50 karakter.
-- `total_seats`: Jumlah kursi dengan nilai positif.
+- `total_seats`: Jumlah kursi (1 sampai 500).
 
 Sistem menolak jadwal yang waktunya bertumpang tindih pada studio yang sama. Film tidak dapat dihapus jika masih memiliki jadwal, dan jadwal tidak dapat dihapus jika sudah memiliki riwayat pemesanan.
 
@@ -102,10 +102,11 @@ Endpoint ini digunakan untuk mengelola pemesanan tiket bioskop.
 
 | Method | Endpoint | Keterangan |
 |---|---|---|
-| GET | `/bookings/` | Menampilkan seluruh pemesanan |
+| GET | `/bookings/` | Menampilkan pemesanan (admin: seluruhnya, user: miliknya) |
+| GET | `/bookings/my` | Menampilkan riwayat pemesanan milik akun yang sedang login |
 | POST | `/bookings/` | Membuat pemesanan tiket |
 | GET | `/bookings/{booking_id}` | Menampilkan detail pemesanan |
-| DELETE | `/bookings/{booking_id}` | Menghapus pemesanan |
+| DELETE | `/bookings/{booking_id}` | Menghapus pemesanan (tidak berlaku untuk status `confirmed`) |
 
 **Request Body POST `/bookings/`:**
 
@@ -215,16 +216,25 @@ Endpoint ini digunakan untuk melakukan evaluasi jawaban berdasarkan jawaban refe
 - `similarity_score`: Skor kemiripan dengan rentang 0 sampai 1.
 - `notes`: Catatan hasil evaluasi.
 
-Fitur ini menggunakan MockAIEvaluator untuk melakukan simulasi evaluasi. Dengan demikian, fitur tersebut tidak dapat dianggap sebagai integrasi langsung dengan layanan AI eksternal.
+Fitur ini menggunakan MockAIEvaluator untuk melakukan evaluasi. Selain endpoint evaluasi umum di atas, AI Evaluator juga terintegrasi langsung dengan fitur **Ulasan Film** (`/reviews/`):
+
+| Method | Endpoint | Keterangan | Akses |
+|---|---|---|---|
+| POST | `/reviews/` | Mengirim ulasan film & mengevaluasi otomatis melalui `ReviewFeedbackEvaluator` + `RetryService` fallback | User/Admin |
+| GET | `/reviews/` | Menampilkan seluruh ulasan film (opsional filter `?movie_id=`) | Publik |
+| GET | `/reviews/movie/{movie_id}` | Menampilkan ulasan untuk satu film tertentu | Publik |
+| DELETE | `/reviews/{review_id}` | Menghapus ulasan film | Pemilik ulasan/Admin |
 
 ### 3.7 WebSocket
 
-WebSocket digunakan untuk mendukung komunikasi secara real-time antara client dan server.
+WebSocket digunakan untuk mendukung komunikasi secara real-time antara client dan server. Aplikasi memiliki dua komponen WebSocket dengan peran berbeda: server Node.js (`ws` pada port `8765`) digunakan oleh halaman Monitoring Real-Time di frontend (`/app`), sedangkan endpoint FastAPI `/ws` disediakan pada backend dan diuji dengan pytest.
 
 | Jenis | Endpoint | Keterangan |
 |---|---|---|
-| WebSocket | `/ws` | Jalur komunikasi WebSocket |
-| GET | `/ws/status` | Memeriksa status layanan WebSocket |
+| WebSocket (FastAPI) | `/ws` | Jalur komunikasi WebSocket pada backend |
+| GET (FastAPI) | `/ws/status` | Memeriksa status layanan WebSocket backend |
+| WebSocket (Node.js) | `ws://127.0.0.1:8765` | Server real-time utama yang digunakan oleh frontend |
+| GET (Node.js) | `http://127.0.0.1:8765/health` | Pemeriksaan status server WebSocket Node.js |
 
 WebSocket memungkinkan komunikasi dua arah tanpa harus terus-menerus melakukan permintaan HTTP baru.
 
@@ -246,7 +256,7 @@ Endpoint rendering digunakan untuk menyediakan halaman dengan pendekatan CSR dan
 
 | Method | Endpoint | Keterangan |
 |---|---|---|
-| GET | `/audit-logs` | Menampilkan total request, frekuensi status, endpoint per status, IP unik, dan riwayat aktivitas (khusus admin) |
+| GET | `/audit-logs` | Menampilkan total request, frekuensi status, endpoint per status, IP unik, dan riwayat aktivitas terbaru (khusus admin; mendukung parameter query `limit`, default `100`, rentang `1-500`) |
 
 Audit log digunakan untuk mencatat aktivitas yang terjadi pada sistem sehingga aktivitas tersebut dapat ditinjau kembali untuk kebutuhan pemantauan dan pemeriksaan.
 
@@ -328,10 +338,10 @@ Swagger UI memungkinkan pengguna untuk:
 | GET | `/reports/summary` | Ringkasan laporan jumlah data dan pendapatan pemesanan terkonfirmasi | Admin |
 | GET | `/bookings/my` | Riwayat pemesanan milik akun yang sedang login | User/Admin |
 | GET | `/showtimes/{showtime_id}/seats` | Ketersediaan kursi pada jadwal tertentu | Publik |
-| POST | `/payments/{booking_id}/simulate` | Simulasi pembayaran QRIS/transfer/e-wallet melalui strategi `IPaymentProcessor`; hasil sukses menerbitkan tiket, gagal membatalkan booking dan melepas kursi | Pemilik booking/Admin |
+| POST | `/payments/{booking_id}/pay` | Pembayaran QRIS/transfer/e-wallet melalui strategi `IPaymentProcessor`; hasil sukses menerbitkan tiket, gagal membatalkan booking dan melepas kursi | Pemilik booking/Admin |
 | GET | `/payments/booking/{booking_id}` | Riwayat pembayaran untuk satu booking | Pemilik booking/Admin |
 
-Endpoint yang memodifikasi film dan jadwal (`POST`, `PUT`, dan `DELETE` pada `/movies` dan `/showtimes`) memerlukan token Bearer milik akun dengan role `admin`. Endpoint booking, tiket, dan pembayaran memerlukan token; pengguna biasa hanya dapat melihat/mengelola booking, pembayaran, serta tiket miliknya, sedangkan admin dapat melihat data seluruh pengguna. Booking baru berstatus `pending` dan tiket berstatus reservasi sampai pembayaran simulasi berhasil. Pembayaran berhasil mengubah booking menjadi `confirmed` dan menerbitkan tiket aktif; pembayaran gagal mengubah booking menjadi `cancelled` serta melepas kursi. Endpoint `/audit-logs`, `/dashboard/admin`, dan `/reports/summary` khusus admin.
+Endpoint yang memodifikasi film dan jadwal (`POST`, `PUT`, dan `DELETE` pada `/movies` dan `/showtimes`) memerlukan token Bearer milik akun dengan role `admin`. Endpoint booking, tiket, dan pembayaran memerlukan token; pengguna biasa hanya dapat melihat/mengelola booking, pembayaran, serta tiket miliknya, sedangkan admin dapat melihat data seluruh pengguna. Booking baru berstatus `pending` dan tiket berstatus reservasi sampai pembayaran berhasil. Pembayaran berhasil mengubah booking menjadi `confirmed` dan menerbitkan tiket aktif; pembayaran gagal mengubah booking menjadi `cancelled` serta melepas kursi. Endpoint `/audit-logs`, `/dashboard/admin`, dan `/reports/summary` khusus admin.
 
 **Membuat akun admin untuk lingkungan lokal:** daftarkan akun melalui `POST /users/register`, lalu ubah role akun tersebut secara manual pada database lokal:
 

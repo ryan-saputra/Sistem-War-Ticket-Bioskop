@@ -32,37 +32,32 @@ def upgrade() -> None:
         )
     """))
 
-    op.alter_column(
-        "tickets",
-        "showtime_id",
-        existing_type=sa.Integer(),
-        nullable=False
-    )
-
-    op.create_foreign_key(
-        "fk_tickets_showtime_id_showtimes",
-        "tickets",
-        "showtimes",
-        ["showtime_id"],
-        ["id"]
-    )
-
-    op.create_unique_constraint(
-        "uq_ticket_showtime_seat",
-        "tickets",
-        ["showtime_id", "seat_number"]
-    )
+    with op.batch_alter_table("tickets") as batch_op:
+        batch_op.alter_column(
+            "showtime_id",
+            existing_type=sa.Integer(),
+            nullable=False
+        )
+        batch_op.create_foreign_key(
+            "fk_tickets_showtime_id_showtimes",
+            "showtimes",
+            ["showtime_id"],
+            ["id"]
+        )
+        batch_op.create_unique_constraint(
+            "uq_ticket_showtime_seat",
+            ["showtime_id", "seat_number"]
+        )
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "uq_ticket_showtime_seat",
-        "tickets",
-        type_="unique"
-    )
-    op.drop_constraint(
-        "fk_tickets_showtime_id_showtimes",
-        "tickets",
-        type_="foreignkey"
-    )
-    op.drop_column("tickets", "showtime_id")
+    with op.batch_alter_table("tickets") as batch_op:
+        batch_op.drop_constraint(
+            "uq_ticket_showtime_seat",
+            type_="unique"
+        )
+        batch_op.drop_constraint(
+            "fk_tickets_showtime_id_showtimes",
+            type_="foreignkey"
+        )
+        batch_op.drop_column("showtime_id")

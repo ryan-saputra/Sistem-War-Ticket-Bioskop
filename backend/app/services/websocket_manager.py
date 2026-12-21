@@ -1,14 +1,18 @@
 
 import asyncio
+from collections import deque
 from datetime import datetime, timezone
 
 from fastapi import WebSocket
 
 
+MAX_HISTORY_EVENTS = 100
+
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: list[WebSocket] = []
-        self.history: list[dict] = []
+        self.history: deque[dict] = deque(maxlen=MAX_HISTORY_EVENTS)
         self.heartbeat_task = None
 
     def _create_event(self, event: str):
@@ -27,7 +31,7 @@ class ConnectionManager:
 
         await self.broadcast(event)
 
-        if self.heartbeat_task is None:
+        if self.heartbeat_task is None or self.heartbeat_task.done():
             self.heartbeat_task = asyncio.create_task(
                 self._periodic_broadcast()
             )
@@ -46,11 +50,20 @@ class ConnectionManager:
             self.heartbeat_task = None
 
     async def broadcast(self, message: dict):
+        stale_connections: list[WebSocket] = []
         for connection in list(self.active_connections):
             try:
                 await connection.send_json(message)
             except Exception:
-                continue
+                stale_connections.append(connection)
+
+        for connection in stale_connections:
+            if connection in self.active_connections:
+                self.active_connections.remove(connection)
+
+        if not self.active_connections and self.heartbeat_task:
+            self.heartbeat_task.cancel()
+            self.heartbeat_task = None
 
     async def _periodic_broadcast(self):
         try:

@@ -35,7 +35,7 @@ class MockAIEvaluator(IAIEvaluator):
             grade=grade,
             similarity_score=round(similarity, 2),
             notes=(
-                f"Evaluasi simulasi berhasil. "
+                f"Evaluasi berhasil. "
                 f"Tingkat kemiripan jawaban adalah {similarity:.2f}."
             )
         )

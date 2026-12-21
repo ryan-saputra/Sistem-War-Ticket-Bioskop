@@ -70,10 +70,9 @@ def get_bookings(
     service: BookingService = Depends(get_booking_service),
     current_user = Depends(get_current_user)
 ):
-    bookings = service.get_bookings()
     if current_user.role == "admin":
-        return bookings
-    return [booking for booking in bookings if booking.user_id == current_user.id]
+        return service.get_bookings()
+    return service.get_bookings_by_user_id(current_user.id)
 
 
 @router.get("/my", response_model=list[BookingResponse])
@@ -113,3 +112,5 @@ def delete_booking(
         return {"message": "Pemesanan berhasil dihapus"}
     except BookingNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error))
+    except InvalidBookingError as error:
+        raise HTTPException(status_code=409, detail=str(error))

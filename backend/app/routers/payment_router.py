@@ -6,7 +6,7 @@ from app.core.database import get_db
 from app.core.exceptions import BookingNotFoundError, InvalidPaymentError
 from app.models.booking import Booking
 from app.models.user import User
-from app.schemas.payment import PaymentSimulationCreate, PaymentResponse
+from app.schemas.payment import PaymentCreate, PaymentResponse
 from app.services.payment_service import PaymentService
 from app.services.payment_processors import build_payment_processors
 
@@ -24,23 +24,23 @@ def ensure_booking_access(booking_id: int, current_user: User, db: Session):
 
 
 @router.post(
-    "/{booking_id}/simulate",
+    "/{booking_id}/pay",
     response_model=PaymentResponse,
     status_code=status.HTTP_201_CREATED
 )
-def simulate_payment(
+def pay(
     booking_id: int,
-    payment_data: PaymentSimulationCreate,
+    payment_data: PaymentCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     ensure_booking_access(booking_id, current_user, db)
     service = PaymentService(db, build_payment_processors())
     try:
-        return service.simulate_payment(
+        return service.pay(
             booking_id,
             payment_data.payment_method,
-            payment_data.simulate_result
+            payment_data.result
         )
     except BookingNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error))

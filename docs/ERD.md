@@ -5,7 +5,7 @@
 
 Entity Relationship Diagram (ERD) merupakan diagram yang menggambarkan struktur database serta hubungan antarentitas di dalam suatu sistem.
 
-Pada Sistem War Ticket Bioskop, database menggunakan tujuh tabel, yaitu `users`, `movies`, `showtimes`, `bookings`, `tickets`, `payments`, dan `audit_logs`.
+Pada Sistem War Ticket Bioskop, database menggunakan delapan tabel, yaitu `users`, `movies`, `showtimes`, `bookings`, `tickets`, `payments`, `movie_reviews`, dan `audit_logs`.
 
 ERD ini disusun berdasarkan model SQLAlchemy dan konfigurasi migrasi database yang digunakan dalam aplikasi.
 
@@ -18,6 +18,8 @@ erDiagram
     SHOWTIMES ||--o{ BOOKINGS : digunakan
     BOOKINGS ||--o{ TICKETS : menghasilkan
     BOOKINGS ||--o{ PAYMENTS : memiliki
+    USERS ||--o{ MOVIE_REVIEWS : menulis
+    MOVIES ||--o{ MOVIE_REVIEWS : menerima
 
     USERS {
         int id PK
@@ -56,6 +58,7 @@ erDiagram
         numeric total_price
         varchar status
         datetime booking_time
+        datetime expires_at
     }
 
     TICKETS {
@@ -84,6 +87,19 @@ erDiagram
         varchar ip_address
         varchar endpoint
         int status_code
+        datetime created_at
+    }
+
+    MOVIE_REVIEWS {
+        int id PK
+        int user_id FK
+        int movie_id FK
+        int rating
+        text comment
+        varchar ai_grade
+        float ai_score
+        text ai_notes
+        boolean fallback_used
         datetime created_at
     }
 ```
@@ -142,6 +158,7 @@ Tabel `bookings` menyimpan informasi pemesanan tiket.
 - `total_price`: total harga pemesanan.
 - `status`: status pemesanan.
 - `booking_time`: waktu pemesanan.
+- `expires_at`: batas waktu pembayaran untuk pemesanan berstatus `pending`.
 
 **E. Tabel Tickets**
 
@@ -157,12 +174,12 @@ Tabel `tickets` menyimpan informasi tiket yang dihasilkan dari pemesanan.
 
 **F. Tabel Payments**
 
-Tabel `payments` menyimpan riwayat simulasi pembayaran untuk pemesanan.
+Tabel `payments` menyimpan riwayat pembayaran untuk pemesanan.
 
 - `id`: Primary Key.
 - `booking_id`: Foreign Key yang mengacu pada `bookings.id`.
 - `amount`: jumlah pembayaran.
-- `payment_method`: metode simulasi, seperti QRIS, transfer, atau e-wallet.
+- `payment_method`: metode pembayaran, seperti QRIS, transfer, atau e-wallet.
 - `status`: status pembayaran (`paid` atau `failed`).
 - `transaction_reference`: referensi transaksi unik.
 - `created_at`: waktu pembuatan transaksi.
@@ -217,6 +234,6 @@ Struktur tabel ini membantu menjaga konsistensi data, mengurangi pengulangan inf
 
 ### 7. Kesimpulan
 
-ERD Sistem War Ticket Bioskop menggambarkan tujuh tabel yang mendukung registrasi pengguna, pengelolaan film dan jadwal, pemesanan, reservasi kursi, pembayaran simulasi, penerbitan tiket, serta pencatatan aktivitas sistem.
+ERD Sistem War Ticket Bioskop menggambarkan tujuh tabel yang mendukung registrasi pengguna, pengelolaan film dan jadwal, pemesanan, reservasi kursi, pembayaran, penerbitan tiket, serta pencatatan aktivitas sistem.
 
 Penggunaan Primary Key, Foreign Key, batasan Unique, serta pengaturan kolom wajib dan opsional membantu menjaga konsistensi dan integritas data. Dengan struktur tersebut, database dapat mendukung proses utama aplikasi Sistem War Ticket Bioskop.
